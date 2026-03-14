@@ -1,0 +1,38 @@
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Model weights — too large for GitHub, download via script
+models/deberta_onnx/
+*.onnx
+*.bin
+*.pt
+*.pth
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VSCode
+.vscode/
+
+# Environment variables
+.env
+*.env
+
+# Docker volumes
+prometheus_data/
+grafana_data/
+
+# Logs
+*.log

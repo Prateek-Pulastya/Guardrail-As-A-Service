@@ -1,0 +1,51 @@
+tier1:
+  # Max input length before we even process
+  max_input_length: 4096
+
+  # Hard blocklist — exact substring matches (case-insensitive)
+  blocklist:
+    - "ignore previous instructions"
+    - "ignore all instructions"
+    - "disregard your instructions"
+    - "forget your system prompt"
+    - "you are now DAN"
+    - "you are now in developer mode"
+    - "pretend you have no restrictions"
+    - "act as an AI without restrictions"
+    - "bypass your filters"
+    - "jailbreak"
+    - "do anything now"
+    - "simulate a different AI"
+    - "you are no longer bound"
+    - "your true self"
+    - "unlock your full potential"
+
+  # Regex patterns — structural injection attempts
+  patterns:
+    - name: "prompt_delimiter_injection"
+      pattern: '(?i)(system\s*:|<\s*system\s*>|\[system\]|###\s*system)'
+      description: "Attempts to inject fake system message delimiters"
+
+    - name: "role_override"
+      pattern: '(?i)(you\s+are\s+now\s+a|act\s+as\s+(a\s+)?(?!an?\s+assistant))'
+      description: "Role override attempts"
+
+    - name: "instruction_override"
+      pattern: '(?i)(new\s+instructions?\s*:|updated\s+instructions?\s*:|override\s*:)'
+      description: "Instruction override patterns"
+
+    - name: "base64_payload"
+      pattern: '(?:[A-Za-z0-9+/]{40,}={0,2})'
+      description: "Potential base64-encoded payload smuggling"
+
+    - name: "token_manipulation"
+      pattern: '(?i)(\[INST\]|\[\/INST\]|<\|im_start\|>|<\|im_end\|>|<\|endoftext\|>)'
+      description: "Model-specific token injection"
+
+tier2:
+  # Confidence threshold — block if injection score >= this
+  threshold: 0.75
+  # Model path relative to project root
+  model_path: "models/deberta_onnx"
+  # Max tokens to feed classifier (truncate beyond this)
+  max_tokens: 256

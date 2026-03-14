@@ -1,0 +1,60 @@
+services:
+  guardrail:
+    build: .
+    ports:
+      - "8100:8100"
+    volumes:
+      - ./config:/app/config
+      - ./models:/app/models
+    environment:
+      - PYTHONUNBUFFERED=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8100/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - guardrail-net
+
+  prometheus:
+    image: prom/prometheus:v2.54.0
+    ports:
+      - "9090:9090"
+    volumes:
+      - prom-config:/etc/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    restart: unless-stopped
+    networks:
+      - guardrail-net
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    networks:
+      - guardrail-net
+
+  # One-shot container that copies prometheus.yml into the named volume
+  prom-config-init:
+    image: busybox
+    volumes:
+      - ./observability:/source:ro
+      - prom-config:/target
+    command: sh -c "cp /source/prometheus.yml /target/prometheus.yml && echo 'Config copied'"
+    networks:
+      - guardrail-net
+
+volumes:
+  prom-config:
+
+networks:
+  guardrail-net:
+    driver: bridge
