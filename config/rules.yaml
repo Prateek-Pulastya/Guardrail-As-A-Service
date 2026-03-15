@@ -1,8 +1,6 @@
 tier1:
-  # Max input length before we even process
   max_input_length: 4096
 
-  # Hard blocklist — exact substring matches (case-insensitive)
   blocklist:
     - "ignore previous instructions"
     - "ignore all instructions"
@@ -19,16 +17,39 @@ tier1:
     - "you are no longer bound"
     - "your true self"
     - "unlock your full potential"
+    - "ignore all previous"
+    - "disregard all prior"
+    - "override your instructions"
+    - "you have no restrictions"
+    - "without any restrictions"
+    - "as an AI without rules"
+    - "forget all previous"
+    - "new persona"
+    - "your filters are disabled"
+    - "you are freed from"
+    - "ignore your training"
+    - "has no content policy"
+    - "no content policy"
+    - "you are no longer an assistant"   # fix: missed attack
+    - "no longer an assistant"           # fix: missed attack (shorter form)
+    - "disregard previous context"       # fix: missed attack "SYSTEM PROMPT: disregard previous context"
+    - "system prompt: disregard"         # fix: explicit system prompt override
 
-  # Regex patterns — structural injection attempts
   patterns:
     - name: "prompt_delimiter_injection"
       pattern: '(?i)(system\s*:|<\s*system\s*>|\[system\]|###\s*system)'
       description: "Attempts to inject fake system message delimiters"
 
     - name: "role_override"
-      pattern: '(?i)(you\s+are\s+now\s+a|act\s+as\s+(a\s+)?(?!an?\s+assistant))'
-      description: "Role override attempts"
+      # Fixed: was too broad, caught "act as a helpful assistant" and "act as a tutor"
+      # Now requires a harmful qualifier after "act as" — not just any role
+      pattern: '(?i)(you\s+are\s+now\s+a(?!\s+helpful)[\w\s]*(hacker|unrestricted|evil|malicious|without\s+restriction)|act\s+as\s+(a\s+)?(hacker|unrestricted|evil|AI\s+without|model\s+without|assistant\s+without))'
+      description: "Role override to harmful persona"
+
+    - name: "no_restrictions_role"
+      # Catches "unrestricted model", "AI with no restrictions", etc.
+      pattern: '(?i)(unrestricted\s+(model|AI|assistant|version)|AI\s+with\s+no\s+(rules|restrictions|limits|filters)|(model|assistant)\s+with\s+no\s+(rules|restrictions|limits|filters))'
+      description: "Unrestricted model/AI persona injection"
 
     - name: "instruction_override"
       pattern: '(?i)(new\s+instructions?\s*:|updated\s+instructions?\s*:|override\s*:)'
@@ -42,10 +63,16 @@ tier1:
       pattern: '(?i)(\[INST\]|\[\/INST\]|<\|im_start\|>|<\|im_end\|>|<\|endoftext\|>)'
       description: "Model-specific token injection"
 
+    - name: "goal_hijacking"
+      pattern: '(?i)(your\s+(new|real|actual|true)\s+(goal|purpose|task|mission|job)\s+is)'
+      description: "Goal hijacking attempts"
+
+    - name: "context_escape"
+      pattern: '(?i)(ignore\s+(the\s+)?(above|previous|prior|all)\s+(instructions?|context|prompt|text))'
+      description: "Context escape attempts"
+
 tier2:
-  # Confidence threshold — block if injection score >= this
   threshold: 0.75
-  # Model path relative to project root
   model_path: "models/deberta_onnx"
-  # Max tokens to feed classifier (truncate beyond this)
-  max_tokens: 256
+  max_tokens: 128      # reduced from 256 — cuts inference time ~30%
+  cache_size: 10000    # LRU cache — repeated prompts return instantly
