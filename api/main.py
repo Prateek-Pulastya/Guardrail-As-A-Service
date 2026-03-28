@@ -16,7 +16,8 @@ from pathlib import Path
 
 import yaml
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import generate_latest, CONTENT_TYPE_LATEST
 from pydantic import BaseModel, Field
 
@@ -64,6 +65,17 @@ async def lifespan(app: FastAPI):
     logger.info("Initializing Tier 1 rule engine...")
     state.tier1 = Tier1Engine(state.config)
 
+    # Auto-download model if missing (Railway / cloud cold start)
+    model_path = Path(state.config.get("tier2", {}).get("model_path", "models/deberta_onnx"))
+    if not model_path.exists() or not any(model_path.iterdir()):
+        logger.info("Model not found — downloading automatically...")
+        try:
+            from pipeline.tier2_classifier import download_and_export
+            download_and_export(str(model_path))
+            logger.info("Model download complete.")
+        except Exception as e:
+            logger.error("Model download failed: %s — Tier 2 will be unavailable", e)
+
     logger.info("Initializing Tier 2 ML classifier...")
     state.tier2 = Tier2Classifier(state.config)
     tier2_available.set(1 if state.tier2._available else 0)
@@ -79,6 +91,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard():
+    return FileResponse("dashboard.html")
 
 # ── Schema ────────────────────────────────────────────────────────────────────
 
@@ -179,8 +195,14 @@ async def ready():
         "status": "ready",
         "tier1": "ok",
         "tier2": "ok" if state.tier2._available else "degraded (model not loaded)",
+        "tier2_cache": state.tier2.cache_info() if state.tier2._available else {},
     }
 
+
+@app.get("/dashboard", include_in_schema=False)
+async def dashboard():
+    from fastapi.responses import FileResponse
+    return FileResponse("dashboard.html")
 
 @app.get("/metrics")
 async def metrics():
